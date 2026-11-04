@@ -256,7 +256,9 @@ HookAction background_material_light_pre(ModContext*, void* args, void*, void*) 
     if (tev == nullptr || !visual_effects_active() || palace_excluded() ||
         (is_palace_stage() && !environment::dark_hour_indoor()) ||
         fopAcM_SearchByName(fpcNm_TITLE_e) != nullptr ||
-        runtime_settings().style != Style::DarkHour || tev->Type < 32 || tev->Type > 35)
+        (runtime_settings().style != Style::DarkHour &&
+         runtime_settings().style != Style::FinalHours) ||
+        tev->Type < 32 || tev->Type > 35)
     {
         return HOOK_CONTINUE;
     }
@@ -272,14 +274,15 @@ HookAction background_material_light_pre(ModContext*, void* args, void*, void*) 
     // context was globally active. On vanilla hooks, raise only the background TEV energy before
     // material colors are committed so floors and terrain enter bloom without overexposing Link.
     const f32 user = std::clamp(runtime_settings().brightness, 0.0f, 1.2f);
+    const bool finalHours = runtime_settings().style == Style::FinalHours;
     const bool indoor = environment::dark_hour_indoor();
-    const f32 indoorScale = indoor ? 0.58f : 1.0f;
-    const f32 redLift = indoor ? 0.42f : 0.42f;
-    const f32 greenLift = indoor ? 0.60f : 1.65f;
-    const f32 blueLift = indoor ? 0.86f : 0.62f;
-    const f32 redLight = indoor ? 0.42f : 0.38f;
-    const f32 greenLight = indoor ? 0.60f : 1.45f;
-    const f32 blueLight = indoor ? 0.86f : 0.55f;
+    const f32 indoorScale = finalHours ? 0.82f : (indoor ? 0.58f : 1.0f);
+    const f32 redLift = finalHours ? 0.72f : 0.42f;
+    const f32 greenLift = finalHours ? 0.18f : (indoor ? 0.60f : 1.65f);
+    const f32 blueLift = finalHours ? 0.12f : (indoor ? 0.86f : 0.62f);
+    const f32 redLight = finalHours ? 0.66f : (indoor ? 0.42f : 0.38f);
+    const f32 greenLight = finalHours ? 0.16f : (indoor ? 0.60f : 1.45f);
+    const f32 blueLight = finalHours ? 0.10f : (indoor ? 0.86f : 0.55f);
     // Palace materials start with substantially higher TEV energy than overworld terrain.
     // Normalize that input before applying the same Dark Hour lift used everywhere else.
     const f32 palaceSourceScale = is_palace_stage() ? 0.12f : 1.0f;
@@ -390,7 +393,8 @@ void begin_visual_environment() {
     // Feeding it the authored layer-14 environment first double-processes the
     // scene and produces the fluorescent overexposure seen in bright materials.
     if (s_visual_environment_depth == 0 && visual_effects_active() &&
-        runtime_settings().style != Style::DarkHour && !palace_excluded() &&
+        runtime_settings().style != Style::DarkHour &&
+        runtime_settings().style != Style::FinalHours && !palace_excluded() &&
         dComIfG_play_c::getLayerNo(0) != 14) {
         auto* stage = dComIfGp_getStage();
         if (stage != nullptr) {

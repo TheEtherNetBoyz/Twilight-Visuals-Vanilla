@@ -40,8 +40,8 @@ struct WeatherState {
 };
 
 WeatherState g_state;
-cXyz g_stormWind(1.0f, 0.0f, 0.0f);
-cXyz g_windStormWind(1.75f, 0.0f, 0.0f);
+cXyz g_stormWind(0.72f, 0.0f, 0.0f);
+cXyz g_windStormWind(1.12f, 0.0f, 0.0f);
 int g_windGustTimer{};
 bool g_windGustActive{};
 
@@ -81,7 +81,11 @@ void restore() {
 }
 
 void apply() {
-    const Weather selectedWeather = runtime_settings().weather;
+    // Final Hours owns a fast-moving storm sky. Reuse the host's wind/weather
+    // simulation instead of inventing a second cloud system, while leaving the
+    // user's weather selection untouched for every other visual style.
+    const Weather selectedWeather = runtime_settings().style == Style::FinalHours
+        ? Weather::WindStorm : runtime_settings().weather;
     if (selectedWeather == Weather::Current) {
         restore();
         return;
@@ -183,7 +187,11 @@ void apply() {
         g_env_light.mSnowCount = 0;
     }
 
-    const int thunderMode = selectedWeather == Weather::Lightning ? 1 : 0;
+    // Final Hours keeps the native storm thunder/lightning driver enabled. Its
+    // own weather routine randomizes flashes and plays the matching vanilla
+    // thunder cues; other visual styles still follow the selected weather.
+    const int thunderMode = selectedWeather == Weather::Lightning ||
+                            runtime_settings().style == Style::FinalHours ? 1 : 0;
     if (thunderMode == 0 && g_env_light.mThunderEff.mMode != 0)
         g_env_light.mThunderEff.mStatus = 0;
     g_env_light.mThunderEff.mMode = thunderMode;
@@ -191,7 +199,7 @@ void apply() {
     if (storm) {
         g_env_light.global_wind_influence.vec_override =
             windStorm ? &g_windStormWind : &g_stormWind;
-        g_env_light.custom_windpower = g_windGustActive ? 1.0f : 0.0f;
+        g_env_light.custom_windpower = g_windGustActive ? 0.38f : 0.0f;
         g_env_light.TeachWind_existence = 1;
     } else {
         g_env_light.global_wind_influence.vec_override = saved.windOverride;

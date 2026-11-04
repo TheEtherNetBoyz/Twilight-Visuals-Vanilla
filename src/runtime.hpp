@@ -3,7 +3,9 @@
 #include <cstdint>
 
 namespace twilight_visuals {
-enum class Style : std::int64_t { Normal = 0, BlackAndWhite = 1, AstralPlane = 2, DarkHour = 3 };
+enum class Style : std::int64_t {
+    Normal = 0, BlackAndWhite = 1, AstralPlane = 2, DarkHour = 3, FinalHours = 4,
+};
 enum class Skybox : std::int64_t {
     TwilightDay = 0, TwilightNight, Sunrise, Sunset, Overcast, FaronTwilight,
     EldinTwilight, LanayruTwilight, PalaceOfTwilight, SacredGrove, Snowpeak,

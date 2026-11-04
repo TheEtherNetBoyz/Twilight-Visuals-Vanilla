@@ -37,6 +37,7 @@ add_mod(twilight_visuals
             src/environment_palette.cpp
             src/environment_skybox.cpp
             src/environment_weather.cpp
+            src/final_hours.cpp
             src/postprocess.cpp
             src/better_bloom/integration.cpp
             src/better_bloom/renderer.cpp

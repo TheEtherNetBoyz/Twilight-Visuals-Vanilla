@@ -129,9 +129,16 @@ float dark_hour_environment_exposure(float luma) {
 // Dark Hour green before the terrain is rendered. This is intentionally
 // background-only: Link and other actors keep their authored material colors.
 void tint_dark_hour_background_color(GXColorS10& color) {
-    if (runtime_settings().style != Style::DarkHour) return;
+    if (runtime_settings().style != Style::DarkHour &&
+        runtime_settings().style != Style::FinalHours) return;
     const float luma = std::max(0.0f, color.r * 0.25f + color.g * 0.65f + color.b * 0.10f);
     const float exposure = dark_hour_environment_exposure(luma);
+    if (runtime_settings().style == Style::FinalHours) {
+        color.r = static_cast<s16>(std::clamp(luma * 0.78f * exposure + 10.0f, 0.0f, 1023.0f));
+        color.g = static_cast<s16>(std::clamp(luma * 0.20f * exposure + 3.0f, 0.0f, 1023.0f));
+        color.b = static_cast<s16>(std::clamp(luma * 0.12f * exposure + 4.0f, 0.0f, 1023.0f));
+        return;
+    }
     if (dark_hour_indoor()) {
         color.r = static_cast<s16>(std::clamp(14.0f + luma * 0.42f * exposure, 0.0f, 1023.0f));
         color.g = static_cast<s16>(std::clamp(22.0f + luma * 0.60f * exposure, 0.0f, 1023.0f));
@@ -149,11 +156,18 @@ void tint_dark_hour_background_color(GXColorS10& color) {
 }
 
 void tint_dark_hour_background_light(J3DLightObj& light) {
-    if (runtime_settings().style != Style::DarkHour) return;
+    if (runtime_settings().style != Style::DarkHour &&
+        runtime_settings().style != Style::FinalHours) return;
     J3DLightInfo* info = light.getLightInfo();
     const float luma = std::max(0.0f, info->mColor.r * 0.25f + info->mColor.g * 0.65f +
                                            info->mColor.b * 0.10f);
     const float exposure = dark_hour_environment_exposure(luma);
+    if (runtime_settings().style == Style::FinalHours) {
+        info->mColor.r = static_cast<u8>(std::clamp(8.0f + luma * 0.78f * exposure, 0.0f, 255.0f));
+        info->mColor.g = static_cast<u8>(std::clamp(2.0f + luma * 0.20f * exposure, 0.0f, 255.0f));
+        info->mColor.b = static_cast<u8>(std::clamp(3.0f + luma * 0.12f * exposure, 0.0f, 255.0f));
+        return;
+    }
     if (dark_hour_indoor()) {
         info->mColor.r = static_cast<u8>(std::clamp(10.0f + luma * 0.42f * exposure, 0.0f, 255.0f));
         info->mColor.g = static_cast<u8>(std::clamp(16.0f + luma * 0.60f * exposure, 0.0f, 255.0f));
@@ -322,11 +336,18 @@ void apply_dark_hour_palette(dScnKy_env_light_c& env) {
     // response is not disturbed, but its sky must use the same Dark Hour
     // atmosphere as every other outdoor scene. Apply the shared sky palette
     // below for both paths and keep only the material-light changes non-Palace.
-    if (!environment_active() || runtime_settings().style != Style::DarkHour) return;
+    if (!environment_active() ||
+        (runtime_settings().style != Style::DarkHour &&
+         runtime_settings().style != Style::FinalHours))
+        return;
     const auto tint = [](GXColorS10& color) {
         const float luma = std::max(0.0f, color.r * 0.25f + color.g * 0.65f + color.b * 0.10f);
         const float exposure = dark_hour_environment_exposure(luma);
-        if (dark_hour_indoor()) {
+        if (runtime_settings().style == Style::FinalHours) {
+            color.r = static_cast<s16>(std::clamp(14.0f + luma * 0.78f * exposure, 0.0f, 1023.0f));
+            color.g = static_cast<s16>(std::clamp(3.0f + luma * 0.20f * exposure, 0.0f, 1023.0f));
+            color.b = static_cast<s16>(std::clamp(4.0f + luma * 0.12f * exposure, 0.0f, 1023.0f));
+        } else if (dark_hour_indoor()) {
             color.r = static_cast<s16>(std::clamp(14.0f + luma * 0.42f * exposure, 0.0f, 1023.0f));
             color.g = static_cast<s16>(std::clamp(22.0f + luma * 0.60f * exposure, 0.0f, 1023.0f));
             color.b = static_cast<s16>(std::clamp(36.0f + luma * 0.86f * exposure, 0.0f, 1023.0f));
@@ -344,12 +365,21 @@ void apply_dark_hour_palette(dScnKy_env_light_c& env) {
     if (dark_hour_indoor()) tint(env.actor_amb_col);
     // MFB supplied these colors before the host's visual-Twilight sky-volume response. Vanilla
     // has no separate visual query, so bake that response into the final cloud and haze colors.
-    env.vrbox_sky_col = {15, 66, 29, env.vrbox_sky_col.a};
-    env.vrbox_kumo_top_col = {44, 137, 60, env.vrbox_kumo_top_col.a};
-    env.vrbox_kumo_bottom_col = {20, 84, 38, env.vrbox_kumo_bottom_col.a};
-    env.vrbox_kumo_shadow_col = {7, 38, 18, env.vrbox_kumo_shadow_col.a};
-    env.vrbox_kasumi_outer_col = {24, 91, 42, env.vrbox_kasumi_outer_col.a};
-    env.vrbox_kasumi_inner_col = {54, 148, 70, env.vrbox_kasumi_inner_col.a};
+    if (runtime_settings().style == Style::FinalHours) {
+        env.vrbox_sky_col = {86, 8, 12, env.vrbox_sky_col.a};
+        env.vrbox_kumo_top_col = {190, 26, 22, env.vrbox_kumo_top_col.a};
+        env.vrbox_kumo_bottom_col = {82, 10, 14, env.vrbox_kumo_bottom_col.a};
+        env.vrbox_kumo_shadow_col = {20, 3, 6, env.vrbox_kumo_shadow_col.a};
+        env.vrbox_kasumi_outer_col = {126, 14, 16, env.vrbox_kasumi_outer_col.a};
+        env.vrbox_kasumi_inner_col = {226, 46, 29, env.vrbox_kasumi_inner_col.a};
+    } else {
+        env.vrbox_sky_col = {15, 66, 29, env.vrbox_sky_col.a};
+        env.vrbox_kumo_top_col = {44, 137, 60, env.vrbox_kumo_top_col.a};
+        env.vrbox_kumo_bottom_col = {20, 84, 38, env.vrbox_kumo_bottom_col.a};
+        env.vrbox_kumo_shadow_col = {7, 38, 18, env.vrbox_kumo_shadow_col.a};
+        env.vrbox_kasumi_outer_col = {24, 91, 42, env.vrbox_kasumi_outer_col.a};
+        env.vrbox_kasumi_inner_col = {54, 148, 70, env.vrbox_kasumi_inner_col.a};
+    }
 }
 
 }  // namespace
@@ -414,6 +444,11 @@ void finish_scene(dScnKy_env_light_c& env) {
             blend.b = 52;
         }
         mono.a = 0;
+    } else if (runtime_settings().style == Style::FinalHours) {
+        blend.r = 230;
+        blend.g = 24;
+        blend.b = 18;
+        mono.a = 0;
     } else if (runtime_settings().style == Style::BlackAndWhite) {
         grayscale(blend);
         grayscale(mono);
@@ -452,12 +487,14 @@ void apply_actor(dKy_tevstr_c& tev, GXColorS10& fogColor) {
         normal_twilight_tint(tev.AmbCol, 205, 180, 218);
         for (int i = 0; i < 6; ++i) normal_twilight_tint(tev.mLights[i], 214, 193, 224);
     }
-    if (dark_hour_indoor()) tint_dark_hour_background_color(tev.AmbCol);
+    if (dark_hour_indoor() || runtime_settings().style == Style::FinalHours)
+        tint_dark_hour_background_color(tev.AmbCol);
     apply_palace_indoor_actor_fill(tev);
     const float factor = brightness();
     scale_color(tev.AmbCol, factor);
     for (int i = 0; i < 6; ++i) {
-        if (dark_hour_indoor()) tint_dark_hour_background_light(tev.mLights[i]);
+        if (dark_hour_indoor() || runtime_settings().style == Style::FinalHours)
+            tint_dark_hour_background_light(tev.mLights[i]);
         scale_light(tev.mLights[i], factor);
         tint_astral_light(tev.mLights[i], i == 1 || i == 4);
     }

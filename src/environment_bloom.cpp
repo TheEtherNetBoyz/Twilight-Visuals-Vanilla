@@ -65,6 +65,7 @@ void apply_profile() {
         bloom->setMode(profile->info.mType != BLOOM_CLEAR);
         return;
     }
+    const bool finalHours = runtime_settings().style == Style::FinalHours;
     const bool indoor = dark_hour_indoor();
     // Indoors, preserve the blue base grade but let bright authored details
     // bloom in the exterior Dark Hour green. This creates localized glow
@@ -72,7 +73,8 @@ void apply_profile() {
     const bool dungeonIndoor = dark_hour_dungeon_indoor();
     const bool reducedOutdoor = reduced_dark_hour_outdoor();
     const f32 desertBloomScale = gerudo_desert() ? 0.78f : 1.0f;
-    const f32 darkHourScale = (reducedOutdoor ? reduced_dark_hour_outdoor_scale()
+    const f32 darkHourScale = finalHours ? 0.92f :
+        (reducedOutdoor ? reduced_dark_hour_outdoor_scale()
         : (dungeonIndoor ? 0.34f : (indoor ? 0.58f : 1.0f))) * desertBloomScale;
     const int threshold = reducedOutdoor
         ? std::min(255, static_cast<int>(profile->info.mThreshold) + 34)
@@ -88,8 +90,10 @@ void apply_profile() {
     const f32 blur = profile->info.mBlurAmount * darkHourScale * (1.0f + pulse * 0.2f);
     bloom->setBlureSize(static_cast<u8>(std::clamp(blur, 0.0f, 255.0f)));
     bloom->setBlureRatio(profile->info.mDensity * darkHourScale);
-    bloom->setBlendColor({profile->info.mColorR, profile->info.mColorG,
-                          profile->info.mColorB,
+    const u8 blendR = finalHours ? 255 : profile->info.mColorR;
+    const u8 blendG = finalHours ? 34 : profile->info.mColorG;
+    const u8 blendB = finalHours ? 24 : profile->info.mColorB;
+    bloom->setBlendColor({blendR, blendG, blendB,
                           static_cast<u8>(profile->info.mOrigDensity * darkHourScale)});
     bloom->setMonoColor({profile->info.mSaturateSubtractR,
                          profile->info.mSaturateSubtractG,

@@ -2,6 +2,7 @@
 #include "native_particles.hpp"
 #include "blood.hpp"
 #include "run_trail.hpp"
+#include "final_hours.hpp"
 #include "compat.hpp"
 #include "runtime.hpp"
 #include "boundary.hpp"
@@ -327,6 +328,7 @@ void move_post(ModContext*, void*, void*, void*) {
     boundary::set_native_moon_initialization(false);
     run_trail::move();
     blood::move();
+    final_hours::update();
     // Native weather processing recalculates the sun and lens flare every frame.
     // Clamp both after that update so Dark Hour can never briefly expose the sun,
     // including in rooms that retain their own authored sky/weather state.
@@ -447,6 +449,7 @@ void draw_post(ModContext*, void*, void*, void*) {
     }
     run_trail::draw();
     blood::draw();
+    final_hours::draw();
     if (g_nativeHousiDrawSuppressed) {
         g_env_light.mHousiInitialized = g_savedHousiInitialized;
         g_nativeHousiDrawSuppressed = false;
@@ -508,6 +511,7 @@ ModResult install_hooks() {
 }
 void uninstall_hooks() {
     run_trail::clear();
+    final_hours::clear();
     if (g_kakarikoDustDrawSuppressed) {
         g_env_light.mCloudInitialized = g_savedCloudInitialized;
         g_kakarikoDustDrawSuppressed = false;
@@ -528,5 +532,9 @@ void uninstall_hooks() {
     destroy_packet();
     restore_native_particles();
 }
-void area_reloaded() { g_savedNativeState = false; run_trail::clear(); }
+void area_reloaded() {
+    g_savedNativeState = false;
+    run_trail::clear();
+    final_hours::clear();
+}
 }

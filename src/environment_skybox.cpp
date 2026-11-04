@@ -17,6 +17,10 @@ void tint_for_style(GXColorS10& color, bool astralAccent = false) {
         color.r = static_cast<s16>(std::clamp(luma * 0.28f, 0.0f, 255.0f));
         color.g = static_cast<s16>(std::clamp(luma * 1.08f, 0.0f, 255.0f));
         color.b = static_cast<s16>(std::clamp(luma * 0.40f, 0.0f, 255.0f));
+    } else if (runtime_settings().style == Style::FinalHours) {
+        color.r = static_cast<s16>(std::clamp(luma * (astralAccent ? 0.95f : 0.72f), 0.0f, 255.0f));
+        color.g = static_cast<s16>(std::clamp(luma * (astralAccent ? 0.14f : 0.08f), 0.0f, 255.0f));
+        color.b = static_cast<s16>(std::clamp(luma * (astralAccent ? 0.10f : 0.06f), 0.0f, 255.0f));
     } else if (runtime_settings().style == Style::AstralPlane) {
         color.r = static_cast<s16>(
             std::clamp(luma * (astralAccent ? 1.20f : 0.30f), 0.0f, 255.0f));

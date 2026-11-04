@@ -145,7 +145,8 @@ void refresh_scene_music_selection(bool replacementWanted, Z2SeqMgr* sequence,
     svc_log->info(mod_ctx, message);
 }
 
-Track AstralMp3Ambient, AstralMp3Combat, DarkHourAmbient, DarkHourCombat, MasterOfShadow;
+Track AstralMp3Ambient, AstralMp3Combat, DarkHourAmbient, DarkHourCombat,
+    FinalHoursAmbient, MasterOfShadow;
 std::atomic<float> TwilightMusicVolume{1};
 std::atomic<float> PalaceGain{1}, BattleGain{1}, BossGain{1};
 std::atomic<bool> NativeBgmMute{false};
@@ -175,15 +176,19 @@ void update_sequence(bool replacementScene, bool eligible, int musicMode,
     lastTick = tick;
     const bool astral = musicMode == 1;
     const bool darkHour = musicMode == 2;
+    const bool finalHours = musicMode == 3;
     const bool ready = AstralMp3Ambient.isAvailable();
     const bool combatReady = AstralMp3Combat.isAvailable();
     const bool darkHourReady = DarkHourAmbient.isAvailable();
     const bool darkHourCombatReady = DarkHourCombat.isAvailable();
+    const bool finalHoursReady = FinalHoursAmbient.isAvailable();
     const bool bossReady = MasterOfShadow.isAvailable();
     const bool selectionScope = replacementScene || battleScope;
-    const bool customSelected = astral || darkHour;
-    const bool selectionReady = astral ? ready : (darkHour && darkHourReady);
-    const bool currentTrackReady = battleActive ? (astral ? combatReady : darkHour && darkHourCombatReady) : selectionReady;
+    const bool customSelected = astral || darkHour || finalHours;
+    const bool selectionReady = astral ? ready : darkHour ? darkHourReady :
+        finalHours && finalHoursReady;
+    const bool currentTrackReady = battleActive ?
+        (astral ? combatReady : darkHour && darkHourCombatReady) : selectionReady;
     const bool sceneStart = sceneStartPending.load() && replacementScene;
     // Keep every native scene score silent while a visual preset owns music. This remains
     // latched through scene teardown, so destination music cannot leak before its provider
@@ -231,6 +236,13 @@ void update_sequence(bool replacementScene, bool eligible, int musicMode,
     DarkHourCombat.setGain(replaceDarkHourBattle && battleActive && !bossActive ?
         std::clamp(battleVolume, 0.0f, 1.0f) * fade.astral() * encounterFade.astral() : 0.0f,
         elapsed, true, false, sceneStart);
+    // Final Hours has one user-provided track. It owns ordinary exploration
+    // music, while vanilla battle and boss music remain available because no
+    // separate Final Hours combat file is requested.
+    FinalHoursAmbient.setGain(finalHours && eligible && finalHoursReady &&
+        !battleActive && !bossActive ? std::clamp(gain, 0.0f, 1.0f) *
+        fade.astral() * encounterFade.palace() : 0.0f,
+        elapsed, false, false, sceneStart);
     MasterOfShadow.setGain(bossActive && bossReady ?
         std::clamp(bossVolume, 0.0f, 1.0f) * bossFade.astral() : 0.0f,
         elapsed, true, !bossActive, sceneStart);
@@ -246,6 +258,7 @@ void mix(float* output, u32 frames, u32 rate) {
     // Preserve the combat track's decoder position between encounters. It advances during the
     // outro fade, pauses once silent, and resumes from that point on the next battle.
     DarkHourCombat.mix(output, frames, rate, 0.65f, volume, true);
+    FinalHoursAmbient.mix(output, frames, rate, 0.65f, volume);
     // Mix the replacement separately, then fit it around every existing native sample. This
     // keeps game voices and effects bit-for-bit intact and prevents the MP3 from clipping over
     // them without applying a buffer-wide duck or delaying the start of the boss track.
@@ -552,6 +565,7 @@ ModResult initialize() {
         AstralMp3Combat.open(directory / "Astral Plane CM.mp3");
         DarkHourAmbient.open(directory / "tartarus 0d06.mp3");
         DarkHourCombat.open(directory / "Mass Destruction.mp3");
+        FinalHoursAmbient.open(directory / "finalhours.mp3");
         MasterOfShadow.open(directory / "Master of Shadow.mp3");
     }
     if (mods::hook::add_pre<RegisterMixCallback>(register_mix_pre) != MOD_OK)
@@ -586,6 +600,7 @@ void suspend() {
     AstralMp3Combat.setGain(0.0f, 0.0f, false, false, true);
     DarkHourAmbient.setGain(0.0f, 0.0f, false, false, true);
     DarkHourCombat.setGain(0.0f, 0.0f, false, false, true);
+    FinalHoursAmbient.setGain(0.0f, 0.0f, false, false, true);
     MasterOfShadow.setGain(0.0f, 0.0f, false, false, true);
     PalaceGain.store(1.0f);
     BattleGain.store(1.0f);
@@ -624,7 +639,8 @@ void update_from_manager(Z2SeqMgr* p) {
     if (rawEnabled && globalPalace && p->getMainBgmID() == Z2BGM_DUNGEON_LV8)
         p->changeBgmStatus(0);
     const bool customStyle = runtime_settings().style == Style::AstralPlane ||
-                             runtime_settings().style == Style::DarkHour;
+                             runtime_settings().style == Style::DarkHour ||
+                             runtime_settings().style == Style::FinalHours;
     const bool playerExists = dComIfGp_getPlayer(0) != nullptr;
     if (rawEnabled && customStyle) {
         customOwnership.store(true, std::memory_order_relaxed);
@@ -653,7 +669,8 @@ void update_from_manager(Z2SeqMgr* p) {
         (ordinary || !p->mFlags.mBattleBgmOff) &&
         (sub == 0xffffffffu || ordinary);
     const int mode = runtime_settings().style == Style::AstralPlane ? 1 :
-                     runtime_settings().style == Style::DarkHour ? 2 : 0;
+                     runtime_settings().style == Style::DarkHour ? 2 :
+                     runtime_settings().style == Style::FinalHours ? 3 : 0;
     // Pause and fanfare mute are live interruption controls. Keep them outside
     // the room-transition latch so item-get jingles and other fanfares can duck
     // the streamed replacement exactly as they duck vanilla BGM.
@@ -711,6 +728,7 @@ void shutdown() {
     AstralMp3Combat.close();
     DarkHourAmbient.close();
     DarkHourCombat.close();
+    FinalHoursAmbient.close();
     MasterOfShadow.close();
     fade = {};
     encounterFade = {};

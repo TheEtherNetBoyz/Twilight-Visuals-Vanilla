@@ -33,8 +33,8 @@ ConfigSubscriptionHandle g_areaBrightnessSubscription{};
 std::string g_areaEditorKey;
 std::map<std::string, int64_t> g_areaBrightness;
 
-constexpr std::array<const char*, 4> kStyles{
-    "Normal Twilight", "Black and White", "Astral Plane", "The Dark Hour"};
+constexpr std::array<const char*, 5> kStyles{
+    "Normal Twilight", "Black and White", "Astral Plane", "The Dark Hour", "Final Hours"};
 constexpr std::array<const char*, 17> kSkyboxes{
     "Twilight Day", "Twilight Night", "Sunrise", "Sunset", "Overcast / Storm",
     "Faron Twilight", "Eldin Twilight", "Lanayru Twilight", "Palace of Twilight",
@@ -140,7 +140,7 @@ struct StyleButtonContext {
     int64_t value;
 };
 
-std::array<StyleButtonContext, kStyles.size()> g_styleButtons{{{0}, {1}, {2}, {3}}};
+std::array<StyleButtonContext, kStyles.size()> g_styleButtons{{{0}, {1}, {2}, {3}, {4}}};
 std::string g_styleGroupLabel;
 
 void refresh_style_group_label() {
@@ -493,8 +493,8 @@ ModResult build_visual_style_group(
     }
 
     svc_ui->pane_add_text(mod_ctx, pane,
-        "Normal Twilight and Black and White use Palace music; Astral Plane and The Dark Hour "
-        "use their matching tracks.", nullptr);
+        "Normal Twilight and Black and White use Palace music; Astral Plane, The Dark Hour, "
+        "and Final Hours use their matching tracks.", nullptr);
 
     UiControlDesc aberration = UI_CONTROL_DESC_INIT;
     aberration.kind = UI_CONTROL_NUMBER;

@@ -78,6 +78,16 @@ void apply_distance(GXColorS10& color, float& fogNear, float& fogFar) {
         const float authoredNear = fogNear > 0.0f ? fogNear : fogFar * 0.20f;
         fogNear = std::clamp(std::min(authoredNear, fogFar * 0.28f), 0.0f, fogFar - 1.0f);
         adjust_high_camera(fogNear, fogFar);
+    } else if (runtime_settings().style == Style::FinalHours) {
+        const GXColorS10& ambient = g_env_light.bg_amb_col[0];
+        const float luma = std::max(0.0f, ambient.r * 0.20f + ambient.g * 0.70f + ambient.b * 0.10f);
+        color.r = static_cast<s16>(std::clamp(luma * 0.72f + 18.0f, 0.0f, 1023.0f));
+        color.g = static_cast<s16>(std::clamp(luma * 0.12f + 4.0f, 0.0f, 1023.0f));
+        color.b = static_cast<s16>(std::clamp(luma * 0.08f + 4.0f, 0.0f, 1023.0f));
+        fogFar = std::clamp(fogFar > 100.0f ? fogFar : 7600.0f, 500.0f, 7600.0f);
+        const float authoredNear = fogNear > 0.0f ? fogNear : fogFar * 0.16f;
+        fogNear = std::clamp(std::min(authoredNear, fogFar * 0.24f), 0.0f, fogFar - 1.0f);
+        adjust_high_camera(fogNear, fogFar);
     } else if (runtime_settings().style == Style::DarkHour) {
         const GXColorS10& ambient = g_env_light.bg_amb_col[0];
         const float luma = std::max(0.0f, ambient.r * 0.20f + ambient.g * 0.70f + ambient.b * 0.10f);
@@ -100,7 +110,8 @@ void apply_distance(GXColorS10& color, float& fogNear, float& fogFar) {
         apply_foreground_visibility(fogNear, fogFar);
         adjust_high_camera(fogNear, fogFar);
     }
-    if (runtime_settings().style != Style::DarkHour)
+    if (runtime_settings().style != Style::DarkHour &&
+        runtime_settings().style != Style::FinalHours)
         apply_foreground_visibility(fogNear, fogFar);
 }
 

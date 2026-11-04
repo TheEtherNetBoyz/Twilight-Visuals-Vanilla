@@ -221,14 +221,19 @@ Use these exact filenames:
 | `Astral Plane CM.mp3` | Astral Plane ordinary combat music |
 | `tartarus 0d06.mp3` | The Dark Hour ambient music |
 | `Mass Destruction.mp3` | The Dark Hour ordinary combat music |
+| `finalhours.mp3` | Final Hours exploration music |
 | `Master of Shadow.mp3` | Optional boss music replacement |
 
 After adding or replacing files, restart Dusklight so the mod can reload them.
-Then open the Twilight Visuals settings and select `Astral Plane` or `The Dark
-Hour` under `Visual Style & Music`. Use `Custom Music Volume` to adjust the
+Then open the Twilight Visuals settings and select `Astral Plane`, `The Dark
+Hour`, or `Final Hours` under `Visual Style & Music`. Use `Custom Music Volume` to adjust the
 replacement volume. Enable `Override Temple Music` if the selected custom
 style should also replace music in temples and dungeons; the Palace exclusion
 setting still takes precedence.
+
+`Final Hours` uses `finalhours.mp3` during ordinary exploration. Because it has
+no separate combat file, vanilla battle and boss music remain active during
+encounters.
 
 `Normal Twilight` and `Black and White` use the Palace of Twilight sequence
 instead of these MP3 replacements. Missing, empty, unreadable, or unsupported
