@@ -11,6 +11,7 @@
 #include "m_Do/m_Do_graphic.h"
 #include "m_Do/m_Do_lib.h"
 #include "interpolation.hpp"
+#include "runtime.hpp"
 #include <cstring>
 namespace twilight_visuals::native_particles {
 static void dKyr_set_btitex_common(TGXTexObj* i_obj, ResTIMG* i_img, GXTexMapID i_mapID) {
@@ -97,6 +98,31 @@ static BOOL d_krain_cut_turn_check() {
     return ret;
 }
 
+static bool final_hours_particles() {
+    return visual_effects_active() && runtime_settings().style == Style::FinalHours;
+}
+
+static void place_final_hours_particle(HOUSI_EFF* effect, fopAc_ac_c* player) {
+    if (effect == nullptr || player == nullptr) return;
+
+    effect->mBasePos = player->current.pos;
+    cXyz groundPosition = player->current.pos;
+    groundPosition.x += cM_rndFX(900.0f);
+    groundPosition.z += cM_rndFX(900.0f);
+
+    dBgS_GndChk check;
+    cXyz probe = groundPosition;
+    probe.y += 1000.0f;
+    check.SetPos(&probe);
+    const f32 ground = dComIfG_Bgsp().GroundCross(&check);
+
+    effect->mPosition.x = groundPosition.x - effect->mBasePos.x;
+    effect->mPosition.z = groundPosition.z - effect->mBasePos.z;
+    effect->mPosition.y = ground != -G_CM3D_F_INF
+        ? ground - effect->mBasePos.y + cM_rndF(18.0f)
+        : cM_rndF(24.0f);
+}
+
 void move(f32 particleTimeScale) {
     dKankyo_housi_Packet* housi_packet = g_env_light.mpHousiPacket;
     HOUSI_EFF* effect;
@@ -117,6 +143,7 @@ void move(f32 particleTimeScale) {
     bool var_r24 = 0;
 
     cXyz sp54;
+    const bool finalHours = final_hours_particles();
 
     if (strcmp(dComIfGp_getStartStageName(), "D_MN08") == 0) {
         var_r24 = 1;
@@ -132,7 +159,7 @@ void move(f32 particleTimeScale) {
 
     if (dKy_darkworld_check() == true || var_r24 == 1 || true) {
         sp78.x = 0.0f;
-        sp78.y = 2.8f;
+        sp78.y = finalHours ? 4.2f : 2.8f;
         sp78.z = 0.0f;
     }
 
@@ -210,12 +237,16 @@ void move(f32 particleTimeScale) {
 
             effect->field_0x3c = 0;
             effect->field_0x4c = cM_rndFX(65536.0f);
-            effect->mBasePos.x = sp84.x;
-            effect->mBasePos.y = sp84.y;
-            effect->mBasePos.z = sp84.z;
-            effect->mPosition.x = cM_rndFX(1000.0f);
-            effect->mPosition.y = cM_rndFX(1000.0f);
-            effect->mPosition.z = cM_rndFX(1000.0f);
+            if (finalHours) {
+                place_final_hours_particle(effect, player);
+            } else {
+                effect->mBasePos.x = sp84.x;
+                effect->mBasePos.y = sp84.y;
+                effect->mBasePos.z = sp84.z;
+                effect->mPosition.x = cM_rndFX(1000.0f);
+                effect->mPosition.y = cM_rndFX(1000.0f);
+                effect->mPosition.z = cM_rndFX(1000.0f);
+            }
             effect->mAlpha = 0.0f;
             effect->field_0x48 = 0.0f;
             effect->mScale.x = cM_rndF(360.0f);
@@ -357,19 +388,22 @@ void move(f32 particleTimeScale) {
                     skipInterpolation = true;
 #endif
                     effect->field_0x3c = 10;
-                    effect->mBasePos = sp84;
-
-                    if (sp6C.abs(sp84) > 1050.0f) {
-                        effect->mPosition.x = cM_rndFX(1000.0f);
-                        effect->mPosition.y = cM_rndFX(1000.0f);
-                        effect->mPosition.z = cM_rndFX(1000.0f);
+                    if (finalHours) {
+                        place_final_hours_particle(effect, player);
                     } else {
-                        f32 temp_f23 = cM_rndFX(50.0f);
-                        dKyr_get_vectle_calc(&sp6C, &sp84, &sp60);
+                        effect->mBasePos = sp84;
+                        if (sp6C.abs(sp84) > 1050.0f) {
+                            effect->mPosition.x = cM_rndFX(1000.0f);
+                            effect->mPosition.y = cM_rndFX(1000.0f);
+                            effect->mPosition.z = cM_rndFX(1000.0f);
+                        } else {
+                            f32 temp_f23 = cM_rndFX(50.0f);
+                            dKyr_get_vectle_calc(&sp6C, &sp84, &sp60);
 
-                        effect->mPosition.x = sp60.x * (temp_f23 + 1000.0f);
-                        effect->mPosition.y = sp60.y * (temp_f23 + 1000.0f);
-                        effect->mPosition.z = sp60.z * (temp_f23 + 1000.0f);
+                            effect->mPosition.x = sp60.x * (temp_f23 + 1000.0f);
+                            effect->mPosition.y = sp60.y * (temp_f23 + 1000.0f);
+                            effect->mPosition.z = sp60.z * (temp_f23 + 1000.0f);
+                        }
                     }
 
                     sp6C.x = effect->mBasePos.x + effect->mPosition.x;
