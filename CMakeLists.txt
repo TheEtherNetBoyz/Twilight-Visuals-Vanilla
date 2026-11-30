@@ -103,4 +103,11 @@ endif ()
 # fallback changes nullptr into integer 0 and breaks MSVC 14.44's STL headers.
 if (MSVC)
     target_compile_options(twilight_visuals PRIVATE /Zc:__cplusplus)
+
+    # Keep distributable packages on the release CRT even when a developer
+    # configures a single-config generator without specifying a build type.
+    # Debug CRT DLLs (MSVCP*D/VCRUNTIME*D/ucrtbased) are only installed with
+    # Visual Studio and make the packaged mod fail to load on normal PCs.
+    set_property(TARGET twilight_visuals PROPERTY MSVC_RUNTIME_LIBRARY
+        "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 endif ()

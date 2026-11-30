@@ -33,12 +33,14 @@ jobs:
         shell: pwsh
         run: >-
           cmake -S . -B build-ci -G Ninja
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DDUSKLIGHT_VERSION=b245c6bef8b4a370afb2453104a585dd41c97676
 
       - name: Configure Dusklight dependencies
         shell: pwsh
         run: >-
           cmake -S dusklight -B dusklight/build/windows-msvc -G Ninja
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DDUSK_ENABLE_CODE_MODS=ON
           -DDUSK_ENABLE_OPUS=OFF
 
@@ -46,6 +48,7 @@ jobs:
         shell: pwsh
         run: >-
           cmake -S . -B build-ci -G Ninja
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DDUSKLIGHT_DIR="${{ github.workspace }}/dusklight"
           -DDUSKLIGHT_VERSION=b245c6bef8b4a370afb2453104a585dd41c97676
 
@@ -63,16 +66,22 @@ jobs:
             throw 'Packaged Windows mod.dll was not found.'
           }
           $imports = (& dumpbin /nologo /imports $dll.FullName) -join "`n"
+          Write-Host $imports
           $imports | Set-Content build-ci/windows-mod-imports.txt
           if ($imports -match [regex]::Escape('??1J3DAnmBase@@UEAA@XZ')) {
             throw 'mod.dll still hard-imports J3DAnmBase::~J3DAnmBase.'
+          }
+          if ($imports -match '(?im)^\s*(MSVCP\d+D|VCRUNTIME\d+(?:_\d+)?D|ucrtbased)\.dll\s*$') {
+            throw 'Packaged mod.dll links against a debug-only Microsoft runtime.'
           }
 
       - name: Upload mod package
         uses: actions/upload-artifact@v4
         with:
           name: twilight-visuals-vanilla
-          path: build-ci/mods/twilight_visuals.dusk
+          path: |
+            build-ci/mods/twilight_visuals.dusk
+            build-ci/windows-mod-imports.txt
           if-no-files-found: error
 
   build-macos:
