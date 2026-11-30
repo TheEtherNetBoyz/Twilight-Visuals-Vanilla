@@ -885,7 +885,19 @@ ModResult build_face_tuner(ModContext*, UiWindowHandle, UiElementHandle left,
 void face_window_closed(ModContext*, UiWindowHandle, void*) { g_faceWindow = 0; }
 
 void open_face_tuner(ModContext*, void*) {
-    native_face_tuner::open();
+    if (native_face_tuner::available()) {
+        native_face_tuner::open();
+        return;
+    }
+    if (g_faceWindow != 0) return;
+    UiTabDesc tabs[1] = {UI_TAB_DESC_INIT};
+    tabs[0].title = "Facial Expression";
+    tabs[0].build = build_face_tuner;
+    UiWindowDesc window = UI_WINDOW_DESC_INIT;
+    window.tabs = tabs;
+    window.tab_count = 1;
+    window.on_closed = face_window_closed;
+    svc_ui->window_push(mod_ctx, &window, &g_faceWindow);
 }
 
 void get_dark_hour_fog_value(ModContext*, void*, UiControlValue* outValue) {

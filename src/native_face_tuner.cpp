@@ -141,6 +141,11 @@ void carousel_post(ModContext*, void* args, void*, void*) {
 bool resolve(const char* name, void** out) {
     return svc_hook->resolve(mod_ctx, name, out, nullptr) == MOD_OK && *out != nullptr;
 }
+
+ModResult unavailable() {
+    shutdown();
+    return MOD_UNAVAILABLE;
+}
 }
 
 ModResult initialize() {
@@ -155,15 +160,15 @@ ModResult initialize() {
     if (result != MOD_OK) return result;
     gSettingHook = true;
     result = mods::hook::add_post<CarouselApply>(carousel_post);
-    if (result != MOD_OK) return result;
+    if (result != MOD_OK) return unavailable();
     gCarouselHook = true;
 
     void* fn = nullptr;
 #if defined(__APPLE__)
     if (!resolve("_ZN4dusk2ui13GraphicsTunerC1ENS0_18GraphicsTunerPropsE", &fn))
-        return MOD_UNAVAILABLE;
+        return unavailable();
 #else
-    if (!resolve("dusk::ui::GraphicsTuner::GraphicsTuner", &fn)) return MOD_UNAVAILABLE;
+    if (!resolve("dusk::ui::GraphicsTuner::GraphicsTuner", &fn)) return unavailable();
 #endif
     gConstructor = reinterpret_cast<ConstructorFn>(fn);
     fn = nullptr;
@@ -171,26 +176,30 @@ ModResult initialize() {
     if (!resolve(
             "_ZN4dusk2ui13push_documentENSt3__110unique_ptrINS0_8DocumentENS1_14default_deleteIS3_EEEEbb",
             &fn))
-        return MOD_UNAVAILABLE;
+        return unavailable();
 #else
-    if (!resolve("dusk::ui::push_document", &fn)) return MOD_UNAVAILABLE;
+    if (!resolve("dusk::ui::push_document", &fn)) return unavailable();
 #endif
     gPushDocument = reinterpret_cast<PushDocumentFn>(fn);
     fn = nullptr;
 #if defined(__APPLE__)
-    if (!resolve("_ZN4dusk2ui15SteppedCarousel7refreshEv", &fn)) return MOD_UNAVAILABLE;
+    if (!resolve("_ZN4dusk2ui15SteppedCarousel7refreshEv", &fn)) return unavailable();
 #else
-    if (!resolve("dusk::ui::SteppedCarousel::refresh", &fn)) return MOD_UNAVAILABLE;
+    if (!resolve("dusk::ui::SteppedCarousel::refresh", &fn)) return unavailable();
 #endif
     gRefresh = reinterpret_cast<RefreshFn>(fn);
     fn = nullptr;
 #if defined(__APPLE__)
-    if (!resolve("_ZN4dusk2ui12top_documentEv", &fn)) return MOD_UNAVAILABLE;
+    if (!resolve("_ZN4dusk2ui12top_documentEv", &fn)) return unavailable();
 #else
-    if (!resolve("dusk::ui::top_document", &fn)) return MOD_UNAVAILABLE;
+    if (!resolve("dusk::ui::top_document", &fn)) return unavailable();
 #endif
     gTopDocument = reinterpret_cast<TopDocumentFn>(fn);
     return MOD_OK;
+}
+
+bool available() {
+    return gConstructor != nullptr && gPushDocument != nullptr && gTopDocument != nullptr;
 }
 
 void open_tuner(GraphicsOption option, const char* title, const char* helpText) {

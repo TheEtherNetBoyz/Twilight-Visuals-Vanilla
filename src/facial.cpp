@@ -89,50 +89,18 @@ void play_face_post(ModContext*, void* args, void*, void*) {
 }
 
 ModResult initialize() {
-    ModResult result = mods::hook::add_pre<SetFaceBasicTexture>(basic_pre);
-    if (result != MOD_OK) return result;
-    basicHookInstalled = true;
-    result = mods::hook::add_pre<SetFacePriTexture>(priority_pre);
-    if (result != MOD_OK) {
-        mods::hook::uninstall<SetFaceBasicTexture>();
-        basicHookInstalled = false;
-        return result;
-    }
-    priorityHookInstalled = true;
-    result = mods::hook::add_post<PlayFaceTextureAnime>(play_face_post);
-    if (result != MOD_OK) {
-        mods::hook::uninstall<SetFacePriTexture>();
-        mods::hook::uninstall<SetFaceBasicTexture>();
-        priorityHookInstalled = false;
-        basicHookInstalled = false;
-        return result;
-    }
-    playHookInstalled = true;
-    result = mods::hook::add_pre<SetFaceBtp>(face_resource_pre<true>);
-    if (result != MOD_OK) {
-        mods::hook::uninstall<PlayFaceTextureAnime>();
-        mods::hook::uninstall<SetFacePriTexture>();
-        mods::hook::uninstall<SetFaceBasicTexture>();
-        playHookInstalled = false;
-        priorityHookInstalled = false;
-        basicHookInstalled = false;
-        return result;
-    }
-    btpHookInstalled = true;
-    result = mods::hook::add_pre<SetFaceBtk>(face_resource_pre<false>);
-    if (result != MOD_OK) {
-        mods::hook::uninstall<SetFaceBtp>();
-        mods::hook::uninstall<PlayFaceTextureAnime>();
-        mods::hook::uninstall<SetFacePriTexture>();
-        mods::hook::uninstall<SetFaceBasicTexture>();
-        btpHookInstalled = false;
-        playHookInstalled = false;
-        priorityHookInstalled = false;
-        basicHookInstalled = false;
-        return result;
-    }
-    btkHookInstalled = true;
-    return MOD_OK;
+    // The two texture-selection hooks provide the core override. Older hosts may omit
+    // one of the supplemental refresh/resource symbols, so install each capability
+    // independently rather than disabling the entire selector on the first miss.
+    basicHookInstalled = mods::hook::add_pre<SetFaceBasicTexture>(basic_pre) == MOD_OK;
+    priorityHookInstalled = mods::hook::add_pre<SetFacePriTexture>(priority_pre) == MOD_OK;
+    playHookInstalled = mods::hook::add_post<PlayFaceTextureAnime>(play_face_post) == MOD_OK;
+    btpHookInstalled = mods::hook::add_pre<SetFaceBtp>(face_resource_pre<true>) == MOD_OK;
+    btkHookInstalled = mods::hook::add_pre<SetFaceBtk>(face_resource_pre<false>) == MOD_OK;
+
+    if (basicHookInstalled || priorityHookInstalled) return MOD_OK;
+    shutdown();
+    return MOD_UNAVAILABLE;
 }
 
 void update() {}

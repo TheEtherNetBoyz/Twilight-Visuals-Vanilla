@@ -89,28 +89,16 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 
     result = twilight_visuals::facial::initialize();
     if (result != MOD_OK) {
-        if (error) {
-            error->code = result;
-            std::snprintf(error->message, sizeof(error->message), "Facial animation hooks unavailable");
-        }
-        mod_shutdown(nullptr);
-        return result;
+        svc_log->warn(mod_ctx,
+            "Facial animation hooks unavailable in this Dusklight build; continuing without expression overrides.");
     }
 
     result = twilight_visuals::native_face_tuner::initialize();
     if (result != MOD_OK) {
-#if defined(__APPLE__) || defined(__ANDROID__)
-        // The native graphics-tuner integration is optional on platforms where the
-        // corresponding private Dusklight UI symbols are not exported.
-        svc_log->warn(mod_ctx, "Native facial tuner unavailable on this platform; continuing without it.");
-#else
-        if (error) {
-            error->code = result;
-            std::snprintf(error->message, sizeof(error->message), "Native facial tuner unavailable");
-        }
-        mod_shutdown(nullptr);
-        return result;
-#endif
+        // Older hosts may not export the private graphics-tuner symbols. The public
+        // mod UI provides a compatible selector instead, so this must never be fatal.
+        svc_log->warn(mod_ctx,
+            "Native facial tuner unavailable in this Dusklight build; using the compatibility selector.");
     }
 
     result = twilight_visuals::load_acceleration::install_hooks();
