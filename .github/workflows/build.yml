@@ -53,6 +53,21 @@ jobs:
         shell: pwsh
         run: cmake --build build-ci --target twilight_visuals_package --parallel
 
+      - name: Verify Windows mod imports
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem build-ci -Recurse -Filter mod.dll |
+            Where-Object { $_.FullName -match 'windows-x64' } |
+            Select-Object -First 1
+          if (-not $dll) {
+            throw 'Packaged Windows mod.dll was not found.'
+          }
+          $imports = (& dumpbin /nologo /imports $dll.FullName) -join "`n"
+          $imports | Set-Content build-ci/windows-mod-imports.txt
+          if ($imports -match [regex]::Escape('??1J3DAnmBase@@UEAA@XZ')) {
+            throw 'mod.dll still hard-imports J3DAnmBase::~J3DAnmBase.'
+          }
+
       - name: Upload mod package
         uses: actions/upload-artifact@v4
         with:

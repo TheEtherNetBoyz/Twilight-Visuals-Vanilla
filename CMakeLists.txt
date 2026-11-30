@@ -104,25 +104,3 @@ endif ()
 if (MSVC)
     target_compile_options(twilight_visuals PRIVATE /Zc:__cplusplus)
 endif ()
-
-# The generic Windows SDK import library omits J3DAnmBase's virtual destructor.
-# Dusklight itself exports it; this import-only library makes the owned custom
-# animation objects link without adding or replacing any game implementation.
-if (WIN32 AND MSVC)
-    set(_twilight_visuals_compat_lib
-        "${CMAKE_CURRENT_BINARY_DIR}/twilight_visuals_dusklight_compat.lib")
-    add_custom_command(
-        OUTPUT "${_twilight_visuals_compat_lib}"
-        COMMAND "${CMAKE_AR}" /nologo
-                "/def:${CMAKE_CURRENT_SOURCE_DIR}/cmake/dusklight_compat.def"
-                /machine:x64
-                /name:dusklight.exe
-                "/out:${_twilight_visuals_compat_lib}"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/dusklight_compat.def"
-        VERBATIM
-    )
-    add_custom_target(twilight_visuals_dusklight_compat
-        DEPENDS "${_twilight_visuals_compat_lib}")
-    add_dependencies(twilight_visuals twilight_visuals_dusklight_compat)
-    target_link_libraries(twilight_visuals PRIVATE "${_twilight_visuals_compat_lib}")
-endif ()

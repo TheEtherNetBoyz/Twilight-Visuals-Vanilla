@@ -16,8 +16,17 @@
 #include "animation_validation.h"
 
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
+#include <new>
 #include <vector>
+
+#if defined(_WIN32)
+// The Windows SDK import surface does not guarantee this destructor on every compatible host.
+// Our two placement-constructed animation wrappers intentionally live until process exit, so the
+// destructor is never invoked; defining it locally keeps their vtables self-contained.
+J3DAnmBase::~J3DAnmBase() {}
+#endif
 
 namespace twilight_visuals::wall_run {
 namespace {
@@ -31,7 +40,8 @@ DEFINE_HOOK(&daAlink_c::procHangWallCatch, HangWallCatch);
 
 struct Clip {
     ResourceBuffer buffer = RESOURCE_BUFFER_INIT;
-    mDoExt_transAnmBas animation{nullptr};
+    alignas(mDoExt_transAnmBas) std::byte animationStorage[sizeof(mDoExt_transAnmBas)]{};
+    mDoExt_transAnmBas* animation = nullptr;
     std::vector<unsigned char> externalData;
     bool external = false;
     bool ready = false;
@@ -80,6 +90,17 @@ bool ground(daAlink_c* p) {
         p->mLinkAcch.ChkGroundHit();
 }
 
+mDoExt_transAnmBas* animation_wrapper(Clip& clip) {
+    if (clip.animation == nullptr) {
+        // These wrappers intentionally live for the process lifetime. They contain no owned
+        // allocation, and skipping static destruction avoids a Windows-only hard import of
+        // J3DAnmBase::~J3DAnmBase before the mod loader can run compatibility checks.
+        clip.animation = ::new (static_cast<void*>(clip.animationStorage))
+            mDoExt_transAnmBas(nullptr);
+    }
+    return clip.animation;
+}
+
 bool intent(daAlink_c* p) {
     return enabled(p) && running::is_running() && inputSafe(p) && ground(p);
 }
@@ -102,7 +123,7 @@ bool loadClip(Clip& clip, const char* path) {
         clip.buffer = RESOURCE_BUFFER_INIT;
         return false;
     }
-    J3DAnmLoaderDataBase::setResource(&clip.animation, data);
+    J3DAnmLoaderDataBase::setResource(animation_wrapper(clip), data);
     clip.ready = true;
     return true;
 }
@@ -148,7 +169,7 @@ bool loadExternalClip(Clip& clip, const char* filename) {
     }
     clip.buffer.data = clip.externalData.data();
     clip.buffer.size = clip.externalData.size();
-    J3DAnmLoaderDataBase::setResource(&clip.animation, clip.buffer.data);
+    J3DAnmLoaderDataBase::setResource(animation_wrapper(clip), clip.buffer.data);
     clip.external = true;
     clip.ready = true;
     const std::string message = "Twilight Visuals: loaded custom animation: " +
@@ -172,8 +193,8 @@ bool customAnimation(daAlink_c* p) {
     for (int i = 0; i < 2; ++i) {
         auto* under = p->mNowAnmPackUnder[i].getAnmTransform();
         auto* upper = p->mNowAnmPackUpper[i].getAnmTransform();
-        if (under == &wallClip.animation || under == &ledgeGrabClip.animation ||
-            upper == &wallClip.animation || upper == &ledgeGrabClip.animation) {
+        if (under == wallClip.animation || under == ledgeGrabClip.animation ||
+            upper == wallClip.animation || upper == ledgeGrabClip.animation) {
             return true;
         }
     }
@@ -184,7 +205,7 @@ void playClip(daAlink_c* p, Clip& clip, float rate) {
     p->setSingleAnimeBaseSpeed(daAlink_c::ANM_RUN_B, 2.0f, 3.0f);
     auto* nativeUnder = p->mNowAnmPackUnder[0].getAnmTransform();
     auto* nativeUpper = p->mNowAnmPackUpper[0].getAnmTransform();
-    p->commonSingleAnime(&clip.animation, nativeUpper != nativeUnder ? nativeUpper : nullptr,
+    p->commonSingleAnime(clip.animation, nativeUpper != nativeUnder ? nativeUpper : nullptr,
         rate, 0.0f, -1);
     p->resetBasAnime();
 }
@@ -199,14 +220,14 @@ void detachClip(daAlink_c* p) {
 void playLedgeGrabClip(daAlink_c* p) {
     // The SS catch is a coordinated full-body transition. Mixing TP's native
     // upper track into it twists the torso and arms away from the retargeted pose.
-    p->commonSingleAnime(&ledgeGrabClip.animation, nullptr, 1.0f, 2.0f, -1);
+    p->commonSingleAnime(ledgeGrabClip.animation, nullptr, 1.0f, 2.0f, -1);
     p->resetBasAnime();
 }
 
 void applyPendingLedgeGrab(daAlink_c* p) {
     if (!ledgeGrabPending || !enabled(p) || !ledgeGrabClip.ready ||
         p->mProcID != daAlink_c::PROC_HANG_WALL_CATCH ||
-        p->getNowAnmPackUnder(daAlink_c::UNDER_0) == &ledgeGrabClip.animation) {
+        p->getNowAnmPackUnder(daAlink_c::UNDER_0) == ledgeGrabClip.animation) {
         return;
     }
     playLedgeGrabClip(p);
