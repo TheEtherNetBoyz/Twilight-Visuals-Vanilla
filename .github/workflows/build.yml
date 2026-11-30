@@ -57,7 +57,7 @@ jobs:
         shell: pwsh
         run: |
           $dll = Get-ChildItem build-ci -Recurse -Filter mod.dll |
-            Where-Object { $_.FullName -match 'windows-x64' } |
+            Where-Object { $_.FullName -match '[\\/]lib[\\/]windows-[^\\/]+[\\/]mod\.dll$' } |
             Select-Object -First 1
           if (-not $dll) {
             throw 'Packaged Windows mod.dll was not found.'
